@@ -1,0 +1,12 @@
+# build output
+/target/
+/bin/
+/dist/
+/installer/target/
+/installer/payload/
+
+# player saves
+serial_snail_saves.json
+
+# local: pins this PC's MSVC toolchain
+/rust-toolchain.toml

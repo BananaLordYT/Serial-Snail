@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Serial Snail
+GenericName=Snail Game
+Comment=they are slow. they are patient. they will find you.
+Exec=/usr/games/serial-snail
+Icon=serial-snail
+Terminal=false
+Categories=Game;ArcadeGame;
+Keywords=snail;cursor;game;

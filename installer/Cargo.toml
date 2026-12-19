@@ -1,0 +1,19 @@
+[package]
+name = "serial_snail_setup"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "SerialSnailSetup"
+path = "src/main.rs"
+
+[dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Registry"] }
+
+[build-dependencies]
+embed-resource = "3"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
