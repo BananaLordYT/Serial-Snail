@@ -1,0 +1,41 @@
+# Builds the Linux .deb on every push to main (or by hand from the Actions tab),
+# test-installs it, and uploads it as a download on the run's page.
+name: Build .deb
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    # the oldest supported Ubuntu, so the .deb also runs on older distros
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libasound2-dev libx11-dev libxi-dev libgl1-mesa-dev
+
+      - name: Build the .deb
+        run: bash packaging/build_deb.sh
+
+      - name: Test install and remove
+        run: |
+          sudo apt-get install -y ./dist/serial-snail_*.deb
+          dpkg -L serial-snail
+          test -x /usr/games/serial-snail
+          ! ldd /usr/games/serial-snail | grep "not found"
+          desktop-file-validate /usr/share/applications/serial-snail.desktop || true
+          sudo apt-get remove -y serial-snail
+          test ! -e /usr/games/serial-snail
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: serial-snail-deb
+          path: dist/*.deb
