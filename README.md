@@ -16,7 +16,7 @@ A new snail joins every minute, and every snail leaves a slime trail.
 ## Install
 
 - **Windows:** run `SerialSnailSetup.exe`. It installs just for you, with no admin rights needed. To uninstall, go to Settings > Apps.
-- **Debian/Ubuntu:** `sudo apt install ./serial-snail_0.1.0_amd64.deb`
+- **Debian/Ubuntu:** `sudo apt install ./serial-snail_0.1.1_amd64.deb`
 
 Saves are kept in `%APPDATA%\Serial Snail` on Windows and `~/.local/share/serial-snail` on Linux.
 
