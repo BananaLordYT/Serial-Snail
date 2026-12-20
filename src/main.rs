@@ -1317,7 +1317,7 @@ fn draw_coin_stat(at: Vec2, coins: u32) {
     draw_rectangle_lines(at.x, at.y, 230.0, 64.0, 2.0, alpha(GOLD, 0.7));
     draw_coin(vec2(at.x + 40.0, at.y + 32.0), 18.0);
     draw_text(&format!("{}", coins), at.x + 74.0, at.y + 36.0, 36.0, GOLD);
-    draw_text("coins: 1 per kill", at.x + 76.0, at.y + 56.0, 18.0, DIM);
+    draw_text("1 per kill, no cheats", at.x + 76.0, at.y + 56.0, 18.0, DIM);
 }
 
 fn smooth(x: f32) -> f32 {
@@ -1910,6 +1910,7 @@ enum Screen {
 
 struct DeadInfo {
     coins: u32,
+    cheated: bool, // cheats used: no coins
     name: String,
     time: f32,
     kills: u32,
@@ -2841,8 +2842,8 @@ impl App {
                         } else {
                             self.saves.crowns += 1;
                         }
-                        // coins: one per kill since the last payout
-                        let earned = g.save.kills - g.save.paid_kills.min(g.save.kills);
+                        // coins: one per kill since the last payout, none if cheats were used
+                        let earned = if g.save.cheats_used { 0 } else { g.save.kills - g.save.paid_kills.min(g.save.kills) };
                         g.save.paid_kills = g.save.kills;
                         g.last_coins = earned;
                         self.saves.coins += earned;
@@ -2854,7 +2855,7 @@ impl App {
                         // caught: the game is deleted
                         self.sfx.death();
                         self.saves.deaths += 1;
-                        let earned = g.save.kills - g.save.paid_kills.min(g.save.kills);
+                        let earned = if g.save.cheats_used { 0 } else { g.save.kills - g.save.paid_kills.min(g.save.kills) };
                         self.saves.coins += earned;
                         let id = g.save.id;
                         self.dead = Some(DeadInfo {
@@ -2864,6 +2865,7 @@ impl App {
                             color: g.save.color,
                             anim: 0.0,
                             coins: earned,
+                            cheated: g.save.cheats_used,
                         });
                         self.saves.games.retain(|s| s.id != id);
                         self.saves.write();
@@ -2903,16 +2905,22 @@ impl App {
                     22,
                     DIM,
                 );
-                text_centered(
-                    &format!(
-                        "+{} coins for your kills.  Next one at {}",
-                        g.last_coins,
-                        fmt_time(((g.save.hour_rewards + 1) as f32) * CROWN_TIME)
-                    ),
-                    vec2(w / 2.0, pr.y + 198.0),
-                    22,
-                    GOLD,
-                );
+                let next = fmt_time(((g.save.hour_rewards + 1) as f32) * CROWN_TIME);
+                if g.save.cheats_used {
+                    text_centered(
+                        &format!("No coins: cheats were used.  Next one at {}", next),
+                        vec2(w / 2.0, pr.y + 198.0),
+                        22,
+                        CHEAT,
+                    );
+                } else {
+                    text_centered(
+                        &format!("+{} coins for your kills.  Next one at {}", g.last_coins, next),
+                        vec2(w / 2.0, pr.y + 198.0),
+                        22,
+                        GOLD,
+                    );
+                }
                 if ui.button(Rect::new(pr.x + 60.0, pr.y + 236.0, 440.0, 62.0), "Keep going") {
                     self.platform.set_cursor(g.last_cursor, w, h);
                     g.paused = None;
@@ -2968,8 +2976,8 @@ impl App {
                 let pr = Rect::new(w / 2.0 - 260.0, h / 2.0 - 230.0, 520.0, 460.0);
                 panel(pr);
                 text_centered("Cheats", vec2(w / 2.0, pr.y + 50.0), 44, INK);
-                text_centered("Turning on a cheat marks this game as", vec2(w / 2.0, pr.y + 88.0), 20, CHEAT);
-                text_centered("CHEATS ENABLED in your games list. Forever.", vec2(w / 2.0, pr.y + 112.0), 20, CHEAT);
+                text_centered("A cheat marks this game CHEATS ENABLED", vec2(w / 2.0, pr.y + 88.0), 20, CHEAT);
+                text_centered("forever, and it earns no coins.", vec2(w / 2.0, pr.y + 112.0), 20, CHEAT);
                 let bx = pr.x + 40.0;
                 let im = format!("Immortality: {}", if g.save.immortal { "ON" } else { "OFF" });
                 if ui.button_ex(Rect::new(bx, pr.y + 150.0, 440.0, 62.0), &im, true, if g.save.immortal { GOLD } else { DIM }) {
@@ -3016,10 +3024,14 @@ impl App {
             28,
             INK,
         );
-        let coin_line = format!("+{} coin{}", d.coins, if d.coins == 1 { "" } else { "s" });
-        let m = measure_text(&coin_line, None, 34, 1.0);
-        draw_coin(vec2(w / 2.0 - m.width / 2.0 - 22.0, h * 0.36 + 94.0), 14.0);
-        text_centered(&coin_line, vec2(w / 2.0 + 8.0, h * 0.36 + 96.0), 34, GOLD);
+        if d.cheated {
+            text_centered("No coins - cheats were used", vec2(w / 2.0, h * 0.36 + 96.0), 30, CHEAT);
+        } else {
+            let coin_line = format!("+{} coin{}", d.coins, if d.coins == 1 { "" } else { "s" });
+            let m = measure_text(&coin_line, None, 34, 1.0);
+            draw_coin(vec2(w / 2.0 - m.width / 2.0 - 22.0, h * 0.36 + 94.0), 14.0);
+            text_centered(&coin_line, vec2(w / 2.0 + 8.0, h * 0.36 + 96.0), 34, GOLD);
+        }
 
         let p = (d.anim / 2.5).min(1.0);
         let bar = Rect::new(w / 2.0 - 300.0, h * 0.56, 600.0, 28.0);
