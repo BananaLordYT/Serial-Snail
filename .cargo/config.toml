@@ -1,0 +1,3 @@
+# Web build: functions like audio_init and ss_store come from the page's JavaScript
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=--allow-undefined"]

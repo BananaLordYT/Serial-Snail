@@ -383,10 +383,7 @@ pub const MOTD: [&str; 365] = [
 
 /// Today's message (UTC date).
 pub fn today() -> &'static str {
-    let days = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() / 86_400)
-        .unwrap_or(0) as i64;
+    let days = (macroquad::miniquad::date::now() / 86_400.0).floor() as i64;
     // civil-from-days (Howard Hinnant), day of year counted from March 1st
     let z = days + 719_468;
     let era = z.div_euclid(146_097);

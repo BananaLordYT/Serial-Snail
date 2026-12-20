@@ -7,6 +7,7 @@ use macroquad::prelude::*;
 use macroquad::rand::gen_range;
 use serde::{Deserialize, Serialize};
 use std::f32::consts::{PI, TAU};
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
 // ---------------------------------------------------------------- tuning
@@ -714,6 +715,7 @@ fn draw_lock(c: Vec2) {
 
 // ---------------------------------------------------------------- platform (cursor + focus)
 
+#[allow(dead_code)] // each platform uses a different subset
 enum CursorState {
     Inside(Vec2),
     Outside,
@@ -798,6 +800,12 @@ mod platform {
             }
         }
 
+        /// The desktop teleports the cursor, so there is never a spot to walk back to.
+        pub fn rejoin_target(&self) -> Option<Vec2> {
+            None
+        }
+        pub fn clear_rejoin(&mut self) {}
+
         /// Teleport the OS cursor to a point given in game coordinates.
         pub fn set_cursor(&mut self, pos: Vec2, sw: f32, sh: f32) {
             let h = self.hwnd();
@@ -817,7 +825,7 @@ mod platform {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(all(not(windows), not(target_arch = "wasm32")))]
 mod platform {
     use super::CursorState;
     use macroquad::math::Vec2;
@@ -830,8 +838,58 @@ mod platform {
             CursorState::Unknown
         }
         pub fn set_cursor(&mut self, _pos: Vec2, _sw: f32, _sh: f32) {}
+        pub fn rejoin_target(&self) -> Option<Vec2> {
+            None
+        }
+        pub fn clear_rejoin(&mut self) {}
     }
     pub fn system_cursor() {}
+}
+
+/// Browser build: the page tells us when the tab is hidden or loses focus.
+/// A web page can't move the mouse, so on resume the player has to bring the
+/// cursor back to where it was instead (otherwise pausing would be a free teleport).
+#[cfg(target_arch = "wasm32")]
+mod platform {
+    use super::CursorState;
+    use macroquad::prelude::*;
+    extern "C" {
+        fn ss_focused() -> i32;
+    }
+    pub struct Platform {
+        rejoin: Option<Vec2>,
+    }
+    impl Platform {
+        pub fn new() -> Self {
+            Platform { rejoin: None }
+        }
+        pub fn cursor(&mut self, _sw: f32, _sh: f32) -> CursorState {
+            if unsafe { ss_focused() } == 0 {
+                CursorState::Outside
+            } else {
+                CursorState::Inside(mouse_position().into())
+            }
+        }
+        pub fn set_cursor(&mut self, pos: Vec2, _sw: f32, _sh: f32) {
+            self.rejoin = Some(pos);
+        }
+        pub fn rejoin_target(&self) -> Option<Vec2> {
+            self.rejoin
+        }
+        pub fn clear_rejoin(&mut self) {
+            self.rejoin = None;
+        }
+    }
+    pub fn system_cursor() {}
+}
+
+#[cfg(target_arch = "wasm32")]
+extern "C" {
+    // localStorage, see site/play.html
+    fn ss_store(ptr: *const u8, len: u32);
+    fn ss_load_len() -> u32;
+    fn ss_load(ptr: *mut u8);
+    fn ss_quit();
 }
 
 use platform::Platform;
@@ -917,6 +975,28 @@ struct SaveFile {
 }
 
 impl SaveFile {
+    /// Browser: the save lives in this device's localStorage.
+    #[cfg(target_arch = "wasm32")]
+    fn load() -> Self {
+        let len = unsafe { ss_load_len() } as usize;
+        if len == 0 {
+            return Self::default();
+        }
+        let mut buf = vec![0u8; len];
+        unsafe { ss_load(buf.as_mut_ptr()) };
+        String::from_utf8(buf)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default()
+    }
+    #[cfg(target_arch = "wasm32")]
+    fn write(&self) {
+        if let Ok(s) = serde_json::to_string(self) {
+            unsafe { ss_store(s.as_ptr(), s.len() as u32) };
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     /// Old location: next to the exe (still read once, to carry old saves over).
     fn legacy_path() -> Option<PathBuf> {
         std::env::current_exe()
@@ -924,6 +1004,7 @@ impl SaveFile {
             .and_then(|p| p.parent().map(|d| d.join("serial_snail_saves.json")))
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     /// Per-user folder, writable even when the game is installed system-wide:
     /// Windows: %APPDATA%\Serial Snail   Linux: $XDG_DATA_HOME/serial-snail or ~/.local/share/serial-snail
     fn user_dir() -> Option<PathBuf> {
@@ -938,6 +1019,7 @@ impl SaveFile {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn path() -> PathBuf {
         match Self::user_dir() {
             Some(dir) => {
@@ -954,12 +1036,14 @@ impl SaveFile {
             None => Self::legacy_path().unwrap_or_else(|| PathBuf::from("serial_snail_saves.json")),
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     fn load() -> Self {
         std::fs::read_to_string(Self::path())
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default()
     }
+    #[cfg(not(target_arch = "wasm32"))]
     fn write(&self) {
         if let Ok(s) = serde_json::to_string_pretty(self) {
             let _ = std::fs::write(Self::path(), s);
@@ -2694,6 +2778,30 @@ impl App {
             return;
         };
 
+        // browser resume: wait until the cursor is back where it was
+        if g.paused.is_none() {
+            if let Some(target) = self.platform.rejoin_target() {
+                g.draw(self.t, (self.saves.crowns, self.saves.clown_hats));
+                draw_rectangle(0.0, 0.0, w, h, Color::new(0.0, 0.0, 0.0, 0.35));
+                let r = 24.0 + 4.0 * (self.t * 6.0).sin();
+                draw_circle(target.x, target.y, r, Color::new(GOLD.r, GOLD.g, GOLD.b, 0.25));
+                draw_circle_lines(target.x, target.y, r, 4.0, GOLD);
+                draw_circle(target.x, target.y, 5.0, GOLD);
+                text_centered("Put your cursor back in the circle to continue", vec2(w / 2.0, h * 0.18), 34, GOLD);
+                if ui.mouse.distance(target) < 22.0 {
+                    self.platform.clear_rejoin();
+                    g.last_cursor = ui.mouse;
+                } else if is_key_pressed(KeyCode::Escape) {
+                    self.platform.clear_rejoin();
+                    g.paused = Some(PauseTab::Main);
+                }
+                ui.click = false;
+                return;
+            }
+        }
+
+        // the Esc press that pauses must not also count as "resume" in the menu below
+        let mut paused_now = false;
         if g.paused.is_none() {
             let cursor = match self.platform.cursor(w, h) {
                 CursorState::Inside(p) => Some(p),
@@ -2712,6 +2820,7 @@ impl App {
                 {
                     g.last_cursor = c;
                     g.paused = Some(PauseTab::Main);
+                    paused_now = true;
                     Self::commit(&mut self.saves, g);
                     ui.click = false;
                     self.sfx.click();
@@ -2774,7 +2883,7 @@ impl App {
 
         let Some(tab) = g.paused else { return };
         draw_rectangle(0.0, 0.0, w, h, Color::new(0.0, 0.0, 0.0, 0.6));
-        let esc = is_key_pressed(KeyCode::Escape);
+        let esc = is_key_pressed(KeyCode::Escape) && !paused_now;
 
         match tab {
             PauseTab::Reward => {
@@ -2819,7 +2928,11 @@ impl App {
                 let pr = Rect::new(w / 2.0 - 220.0, h / 2.0 - 250.0, 440.0, 500.0);
                 panel(pr);
                 text_centered("PAUSED", vec2(w / 2.0, pr.y + 56.0), 56, INK);
-                text_centered("Your cursor goes back where it was on resume", vec2(w / 2.0, pr.y + 96.0), 20, DIM);
+                text_centered(if cfg!(target_arch = "wasm32") {
+                        "On resume, put your cursor back where it was"
+                    } else {
+                        "Your cursor goes back where it was on resume"
+                    }, vec2(w / 2.0, pr.y + 96.0), 20, DIM);
                 let bx = pr.x + 40.0;
                 let resume = ui.button(Rect::new(bx, pr.y + 130.0, 360.0, 62.0), "Resume") || esc;
                 if ui.button_ex(Rect::new(bx, pr.y + 210.0, 360.0, 62.0), "Settings", true, GOLD) {
@@ -2944,10 +3057,8 @@ fn conf() -> Conf {
 #[macroquad::main(conf)]
 async fn main() {
     prevent_quit();
-    let seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos() as u64)
-        .unwrap_or(7);
+    // miniquad's clock works on the desktop and in the browser (std's doesn't on the web)
+    let seed = (macroquad::miniquad::date::now() * 1_000_000.0) as u64;
     macroquad::rand::srand(seed);
     let sfx = Sfx::load().await;
     let mut app = App::new(sfx);
@@ -2955,6 +3066,13 @@ async fn main() {
         app.frame();
         if is_quit_requested() || app.quit {
             app.save_current();
+            // in the browser "Quit" goes back to the website
+            #[cfg(target_arch = "wasm32")]
+            {
+                app.quit = false;
+                unsafe { ss_quit() };
+            }
+            #[cfg(not(target_arch = "wasm32"))]
             break;
         }
         next_frame().await;

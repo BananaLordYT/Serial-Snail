@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play Serial Snail</title>
+<link rel="icon" href="../favicon.ico">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #14251c; }
+  #glcanvas { position: absolute; inset: 0; width: 100vw; height: 100vh; outline: none; display: block; }
+  #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #e9efe9; font: 20px "Segoe UI", system-ui, sans-serif; gap: 14px; cursor: pointer; background: #14251c; z-index: 3; }
+  #loading b { font: 800 34px Consolas, "Courier New", monospace; color: #7fe0b0; letter-spacing: .06em; }
+  #loading small { color: #9fb3a6; font-size: 14px; }
+  #loading.busy { cursor: wait; }
+  #loading img { width: 96px; animation: bob 1.2s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-8px); } }
+  #fs { position: absolute; left: 12px; bottom: 12px; z-index: 2; background: rgba(0,0,0,.45); color: #9fb3a6;
+    border: 1px solid #3a5a48; border-radius: 6px; font: 13px "Segoe UI", system-ui, sans-serif; padding: 6px 10px; cursor: pointer; opacity: .6; }
+  #fs:hover { opacity: 1; color: #e9efe9; }
+</style>
+</head>
+<body>
+<canvas id="glcanvas" tabindex="1"></canvas>
+<div id="loading"><img src="../icon.png" alt=""><b>CLICK TO PLAY</b><span id="msg">Sound on? Your games are saved in this browser.</span>
+  <small>Best with a mouse on a big screen. Press F11 or the Fullscreen button for the full experience.</small></div>
+<button id="fs" title="Fullscreen (F11 works too)">Fullscreen</button>
+<script src="mq_js_bundle.js"></script>
+<script>
+// Serial Snail's own hooks: saves in localStorage (this device and browser only),
+// pause when the tab is hidden or loses focus, and Quit goes back to the website.
+miniquad_add_plugin({
+  name: "serial_snail", version: 1,
+  register_plugin: function (importObject) {
+    const KEY = "serial-snail-save";
+    let pending = new Uint8Array(0);
+    importObject.env.ss_store = function (ptr, len) {
+      const text = new TextDecoder().decode(new Uint8Array(wasm_memory.buffer, ptr, len));
+      try { localStorage.setItem(KEY, text); } catch (e) { console.warn("Could not save", e); }
+    };
+    importObject.env.ss_load_len = function () {
+      let text = null;
+      try { text = localStorage.getItem(KEY); } catch (e) {}
+      pending = text ? new TextEncoder().encode(text) : new Uint8Array(0);
+      return pending.length;
+    };
+    importObject.env.ss_load = function (ptr) {
+      new Uint8Array(wasm_memory.buffer, ptr, pending.length).set(pending);
+    };
+    importObject.env.ss_focused = function () {
+      return document.hasFocus() && !document.hidden ? 1 : 0;
+    };
+    importObject.env.ss_quit = function () {
+      if (document.fullscreenElement) document.exitFullscreen();
+      location.href = "../";
+    };
+  },
+  on_init: function () {
+    document.getElementById("loading").remove();
+    document.getElementById("glcanvas").focus();
+  }
+});
+// ask the browser not to clear the save when space runs low
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+const gameCanvas = document.getElementById("glcanvas");
+gameCanvas.addEventListener("contextmenu", e => e.preventDefault()); // right-click renames/deletes games
+document.getElementById("fs").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen();
+  gameCanvas.focus();
+});
+// the first click lets the browser play sound, so the game starts after it
+const cover = document.getElementById("loading");
+cover.addEventListener("click", function start() {
+  cover.removeEventListener("click", start);
+  cover.classList.add("busy");
+  cover.querySelector("b").textContent = "LOADING...";
+  document.getElementById("msg").textContent = "The snails are waking up...";
+  load("serial_snail.wasm");
+});
+</script>
+</body>
+</html>

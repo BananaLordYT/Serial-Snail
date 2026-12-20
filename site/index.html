@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serial Snail</title>
+<meta name="description" content="Snails chase your cursor. If one touches it, you die and that game is deleted forever. Free for Windows and Linux.">
+<meta property="og:title" content="Serial Snail">
+<meta property="og:description" content="they are slow. they are patient. they will find you.">
+<meta property="og:image" content="https://serial-snail.run.place/icon.png">
+<link rel="icon" href="favicon.ico">
+<style>
+  :root {
+    --bg: #14251c; --panel: #1b3026; --ink: #e9efe9; --dim: #9fb3a6;
+    --accent: #7fe0b0; --gold: #f2c14e; --danger: #e5484d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.55 "Segoe UI", system-ui, -apple-system, Ubuntu, sans-serif; }
+  canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  main { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 72px 24px 40px; }
+  header { text-align: center; }
+  header img { width: 120px; height: 120px; image-rendering: auto; }
+  h1 { font: 800 clamp(48px, 9vw, 96px)/1 "Consolas", "Courier New", monospace;
+    letter-spacing: .08em; color: var(--accent); margin: 18px 0 8px;
+    text-shadow: 4px 5px 0 rgba(0,0,0,.45); }
+  .tag { color: var(--dim); font-style: italic; margin: 0 0 30px; }
+  .warn { color: var(--ink); max-width: 560px; margin: 0 auto 36px; }
+  .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 14px; }
+  .dl { display: block; text-decoration: none; color: var(--ink); background: var(--panel);
+    border: 2px solid var(--accent); border-radius: 10px; padding: 18px 22px; transition: transform .12s, background .12s; }
+  .dl:hover { transform: translateY(-3px); background: #22402f; }
+  .dl strong { display: block; font-size: 22px; color: var(--accent); }
+  .dl span { color: var(--dim); font-size: 14px; }
+  .play { display: block; text-align: center; text-decoration: none; color: #10231a; background: var(--accent);
+    border-radius: 12px; padding: 20px 24px; margin: 0 auto 18px; max-width: 520px; box-shadow: 0 6px 0 #3f8f68;
+    transition: transform .1s, box-shadow .1s; }
+  .play:hover { transform: translateY(-2px); box-shadow: 0 8px 0 #3f8f68; }
+  .play:active { transform: translateY(4px); box-shadow: 0 2px 0 #3f8f68; }
+  .play strong { display: block; font-size: 30px; letter-spacing: .04em; }
+  .play span { font-size: 14px; opacity: .8; }
+  .or { text-align: center; color: var(--dim); font-size: 14px; margin: 0 0 14px; }
+  .dl.linux { border-color: var(--gold); }
+  .dl.linux strong { color: var(--gold); }
+  .small { color: var(--dim); font-size: 14px; text-align: center; }
+  .small a, footer a { color: var(--accent); }
+  code { background: rgba(0,0,0,.35); padding: 2px 6px; border-radius: 4px; font-size: 14px; }
+  h2 { color: var(--gold); margin: 52px 0 14px; font-size: 26px; }
+  ul.features { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  ul.features li { background: rgba(27,48,38,.88); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px 16px; }
+  ul.features b { color: var(--accent); }
+  .hint { display: inline-block; background: rgba(0,0,0,.45); color: var(--dim); font-size: 13px;
+    padding: 6px 14px; border-radius: 20px; margin: 0 0 14px; }
+  .hint b { color: var(--danger); }
+  footer { margin-top: 56px; text-align: center; color: var(--dim); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { canvas { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="snails"></canvas>
+<main>
+  <header>
+    <img src="icon.png" alt="Serial Snail icon">
+    <h1>SERIAL SNAIL</h1>
+    <p class="tag">they are slow. they are patient. they will find you.</p>
+    <p class="warn">Snails chase your cursor. If one touches it, you die, and that game is <b>deleted forever</b>.
+      A new snail joins every minute. How long can you last?</p>
+  </header>
+
+  <a class="play" href="play/">
+    <strong>&#9654; PLAY</strong>
+    <span>Right here in your browser &middot; your games are saved on this device</span>
+  </a>
+  <p class="or">or download it</p>
+
+  <div class="downloads">
+    <a class="dl" href="https://github.com/BananaLordYT/Serial-Snail/releases/latest/download/SerialSnailSetup.exe">
+      <strong>Download for Windows</strong>
+      <span>Windows 10 / 11 &middot; SerialSnailSetup.exe &middot; 1.7 MB</span>
+    </a>
+    <a class="dl linux" href="https://github.com/BananaLordYT/Serial-Snail/releases/latest/download/serial-snail_0.1.0_amd64.deb">
+      <strong>Download for Linux</strong>
+      <span>Debian / Ubuntu &middot; .deb &middot; 0.7 MB</span>
+    </a>
+  </div>
+  <p class="small">
+    Windows: no admin needed. If SmartScreen warns you, click <i>More info</i> &rarr; <i>Run anyway</i>.<br>
+    Linux: <code>sudo apt install ./serial-snail_0.1.0_amd64.deb</code><br>
+    <a href="https://github.com/BananaLordYT/Serial-Snail">Source code on GitHub</a> &middot;
+    <a href="https://github.com/BananaLordYT/Serial-Snail/releases">All releases</a>
+  </p>
+
+  <h2>What's inside</h2>
+  <ul class="features">
+    <li><b>Killer mode</b><br>Survive 10 minutes without cheats, then click snails to splat them.</li>
+    <li><b>Crowns</b><br>Last a whole hour and the original snail crowns you. Cheaters get a clown hat.</li>
+    <li><b>Snaly's shop</b><br>Earn a coin per splat and spend it on 20 cursors. Don't click Snaly. Or do.</li>
+    <li><b>34 cursors</b><br>Unlock them through achievements, the shop, and one very annoyed shopkeeper.</li>
+    <li><b>No camping</b><br>Anticheat catches click spam and hiding in one spot.</li>
+    <li><b>A message every day</b><br>365 messages of the day, one for each day of the year.</li>
+  </ul>
+
+  <footer>
+    <p class="hint">Click the snails on this page to splat them. <b>The ones in the game bite back.</b> <span id="splats"></span></p>
+    Serial Snail 0.1.0 &middot; made with Rust &amp; macroquad
+  </footer>
+</main>
+
+<script>
+// A few snails crawl after your cursor, just like in the game (minus the dying).
+const cv = document.getElementById('snails'), cx = cv.getContext('2d');
+const colors = ['#ff7f6e', '#7fe0b0', '#9ab8ff', '#f2c14e', '#d59cff'];
+let W, H, mouse = { x: innerWidth / 2, y: innerHeight / 2 };
+function resize() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
+addEventListener('resize', resize); resize();
+addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+const trail = [], blood = [];
+let splats = +(localStorage.getItem('site-splats') || 0);
+const splatText = document.getElementById('splats');
+function showSplats() { splatText.textContent = splats ? '\u00b7 ' + splats + ' splatted' : ''; }
+showSplats();
+function edgeSpot() {
+  const side = Math.floor(Math.random() * 4), m = 40;
+  return side === 0 ? { x: -m, y: Math.random() * H } : side === 1 ? { x: W + m, y: Math.random() * H }
+       : side === 2 ? { x: Math.random() * W, y: -m } : { x: Math.random() * W, y: H + m };
+}
+// a short wet "splat", made on the spot (no sound files)
+let actx = null;
+function splatSound() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const len = actx.sampleRate * 0.25, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) { const f = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - f, 3) * 0.6 + Math.sin(i * 0.02 * (1 - f)) * (1 - f) * 0.4; }
+    const src = actx.createBufferSource(), lp = actx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 900; src.buffer = buf; src.connect(lp); lp.connect(actx.destination); src.start();
+  } catch (e) {}
+}
+function makeBlood(x, y) {
+  const drops = [];
+  for (let i = 0; i < 14; i++) { const a = Math.random() * 7, r = 6 + Math.random() * 26;
+    drops.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, r: 3 + Math.random() * 7 }); }
+  blood.push({ x, y, drops, life: 60 });
+}
+// click a snail to splat it (links and buttons still work as usual)
+addEventListener('pointerdown', e => {
+  if (e.button !== 0 || e.target.closest('a, button')) return;
+  for (const s of snails) {
+    if (s.dead > 0) continue;
+    if (Math.hypot(e.clientX - s.x, e.clientY - s.y) < 30) {
+      makeBlood(s.x, s.y); splatSound();
+      s.dead = 3; // respawns from the edge after 3 seconds
+      splats++; localStorage.setItem('site-splats', splats); showSplats();
+      break;
+    }
+  }
+});
+const snails = colors.map((c, i) => {
+  const a = i / colors.length * Math.PI * 2;
+  return { x: W / 2 + Math.cos(a) * W, y: H / 2 + Math.sin(a) * H, ang: 0, speed: 22 + i * 4, color: c, dead: 0 };
+});
+function drawSnail(s, t) {
+  cx.save(); cx.translate(s.x, s.y); cx.rotate(s.ang);
+  const wob = Math.sin(t * 6 + s.speed) * 1.5;
+  cx.fillStyle = '#eee2c8';
+  cx.beginPath(); cx.ellipse(2, 6, 22, 7, 0, 0, Math.PI * 2); cx.fill();
+  cx.strokeStyle = '#eee2c8'; cx.lineWidth = 2.5;
+  for (const k of [-1, 1]) {
+    cx.beginPath(); cx.moveTo(18, 3); cx.lineTo(28, k * 7 + wob - 3); cx.stroke();
+    cx.fillStyle = '#111'; cx.beginPath(); cx.arc(28, k * 7 + wob - 3, 2.4, 0, 7); cx.fill();
+  }
+  cx.fillStyle = s.color; cx.beginPath(); cx.arc(-2, -3, 13, 0, Math.PI * 2); cx.fill();
+  cx.strokeStyle = 'rgba(0,0,0,.35)'; cx.lineWidth = 2.2; cx.beginPath();
+  for (let i = 0; i <= 40; i++) { const f = i / 40, a = f * 14, r = 1 + 10 * f;
+    const px = -2 + Math.cos(a) * r, py = -3 + Math.sin(a) * r; i ? cx.lineTo(px, py) : cx.moveTo(px, py); }
+  cx.stroke(); cx.restore();
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05), t = now / 1000; last = now;
+  cx.clearRect(0, 0, W, H);
+  for (let i = trail.length - 1; i >= 0; i--) { trail[i].life -= dt; if (trail[i].life <= 0) trail.splice(i, 1); }
+  for (const p of trail) { cx.fillStyle = `rgba(150,230,170,${0.10 * p.life / 6})`;
+    cx.beginPath(); cx.arc(p.x, p.y, 5, 0, 7); cx.fill(); }
+  for (let i = blood.length - 1; i >= 0; i--) {
+    const b = blood[i]; b.life -= dt; if (b.life <= 0) { blood.splice(i, 1); continue; }
+    cx.fillStyle = `rgba(150,20,25,${0.85 * Math.min(1, b.life / 10)})`;
+    cx.beginPath(); cx.arc(b.x, b.y, 16, 0, 7); cx.fill();
+    for (const d of b.drops) { cx.beginPath(); cx.arc(b.x + d.x, b.y + d.y, d.r, 0, 7); cx.fill(); }
+  }
+  for (const s of snails) {
+    if (s.dead > 0) {
+      s.dead -= dt;
+      if (s.dead <= 0) { const p = edgeSpot(); s.x = p.x; s.y = p.y; s.ang = Math.atan2(H / 2 - p.y, W / 2 - p.x); }
+      continue;
+    }
+    const dx = mouse.x - s.x, dy = mouse.y - s.y, d = Math.hypot(dx, dy);
+    if (d > 30) {
+      const want = Math.atan2(dy, dx);
+      let diff = ((want - s.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      s.ang += diff * Math.min(1, dt * 3);
+      s.x += Math.cos(s.ang) * s.speed * dt; s.y += Math.sin(s.ang) * s.speed * dt;
+      if (Math.random() < dt * 12) trail.push({ x: s.x, y: s.y + 6, life: 6 });
+    }
+    drawSnail(s, t);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
